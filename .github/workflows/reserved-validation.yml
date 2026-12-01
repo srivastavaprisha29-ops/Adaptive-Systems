@@ -21,3 +21,4 @@ jobs:
       - run: python -m unittest discover -s tests -p test_reserved_quality.py -v
       - run: python -m unittest discover -s tests -p test_research_decision.py -v
       - run: python -m unittest discover -s tests -p test_validation_pipeline.py -v
+      - run: python -m unittest discover -s tests -p test_reserved_evidence_integrity.py -v
