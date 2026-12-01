@@ -1,0 +1,74 @@
+name: Frozen experimental benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      repeats:
+        description: Independent replay processes (2–12)
+        required: true
+        default: '6'
+        type: string
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned environment
+        run: |
+          python -m pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e .
+      - name: Restore original evidence
+        env:
+          EVIDENCE_URL: ${{ secrets.EXPERIMENT_EVIDENCE_URL }}
+        run: |
+          set -eu
+          test -n "$EVIDENCE_URL" || { echo "Configure EXPERIMENT_EVIDENCE_URL repository secret"; exit 1; }
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' "$EVIDENCE_URL" -o "$RUNNER_TEMP/evidence.zip"
+          echo "00a26ec0a044fff5d5ea2c37f1b3f5e91292893a0f5c70e3962223a6c50d0687  $RUNNER_TEMP/evidence.zip" | sha256sum -c -
+          python - <<'PY'
+          import os, zipfile, shutil
+          from pathlib import Path
+          root = Path.cwd()
+          with zipfile.ZipFile(Path(os.environ["RUNNER_TEMP"]) / "evidence.zip") as z:
+              for entry in z.infolist():
+                  if entry.is_dir():
+                      continue
+                  p = Path(entry.filename)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise ValueError("Unsafe archive path")
+                  if p.parts[:2] == ("Adaptive-Systems", "runs"):
+                      target = root.joinpath(*p.parts[1:])
+                  elif p.parts[:3] == ("repro-package", "frozen", "prepared"):
+                      target = root.parent / p
+                  else:
+                      continue
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with z.open(entry) as src, target.open("xb") as dst:
+                      shutil.copyfileobj(src, dst)
+          PY
+      - name: Restore CIFAR-10
+        run: python -c "from torchvision.datasets import CIFAR10; CIFAR10('data', train=False, download=True)"
+      - name: Verify frozen inputs and historical traces
+        run: |
+          mkdir -p benchmark-output
+          python scripts/preflight_reserved_validation.py > benchmark-output/preflight.json
+          python scripts/verify_paired_latency_evidence.py --run runs/compact-load-sweep --run runs/compact-low-load --output benchmark-output/historical-latency.json
+      - name: Execute independent anomaly replays
+        env:
+          REPEATS: ${{ inputs.repeats }}
+        run: |
+          python -c 'import os; n=int(os.environ["REPEATS"]); assert 2 <= n <= 12'
+          python scripts/repeat_encoder_anomaly.py --repeats "$REPEATS" --output benchmark-output/replays
+      - name: Upload experimental evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frozen-benchmark-${{ github.run_id }}
+          path: benchmark-output/
+          if-no-files-found: warn
+          retention-days: 30
