@@ -21,7 +21,7 @@ def digest(path):
             h.update(chunk)
     return h.hexdigest()
 
-def main():
+def check():
     missing = [str(p) for p in [*REQUIRED, *CHECKPOINTS.values()] if not p.is_file()]
     dataset = ROOT / "data/cifar-10-batches-py"
     missing.extend(str(dataset / name) for name in ("test_batch", "batches.meta")
@@ -31,6 +31,14 @@ def main():
     if not missing:
         try:
             lock = json.loads((RUNS / "compact-load-sweep/lock.json").read_text())
+            prior = json.loads((RUNS / "compact-encoder/lock.json").read_text())
+            supplemental = json.loads((RUNS / "compact-low-load/lock.json").read_text())
+            if supplemental["checkpoint_sha256"] != lock["checkpoint_sha256"]:
+                raise ValueError("Original and supplemental checkpoint identities differ")
+            if prior["compact_checkpoint_sha256"] != lock["checkpoint_sha256"]["compact"] or prior["reference_checkpoint_sha256"] != lock["checkpoint_sha256"]["heads"]:
+                raise ValueError("Historical checkpoint identity mismatch")
+            if prior["grid_fixed_action"] != lock["grid_action"] or supplemental["grid_action"] != lock["grid_action"]:
+                raise ValueError("Frozen grid action mismatch")
             for name, path in CHECKPOINTS.items():
                 actual = digest(path)
                 if actual != lock["checkpoint_sha256"][name]:
@@ -42,10 +50,13 @@ def main():
         except (OSError, ValueError, KeyError, TypeError) as exc:
             errors.append(str(exc))
     ready = not missing and not errors
-    print(json.dumps(dict(ready_for_further_validation=ready, missing=missing,
-                          errors=errors, verified_checkpoints=verified,
-                          promotion_authorized=False), indent=2))
-    return 0 if ready else 1
+    return dict(ready_for_further_validation=ready, missing=missing,
+                errors=errors, verified_checkpoints=verified, promotion_authorized=False)
+
+def main():
+    report = check()
+    print(json.dumps(report, indent=2))
+    return 0 if report["ready_for_further_validation"] else 1
 
 if __name__ == "__main__":
     raise SystemExit(main())
