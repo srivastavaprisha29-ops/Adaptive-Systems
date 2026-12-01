@@ -2,7 +2,7 @@ name: Reserved validation regression
 on:
   pull_request:
   push:
-    branches: [validation/encoder-stall-audit]
+    branches: [main, validation/encoder-stall-audit]
   workflow_dispatch:
 permissions:
   contents: read
