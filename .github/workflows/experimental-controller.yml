@@ -79,6 +79,8 @@ jobs:
         run: PYTHONPATH=src python -m unittest discover -s tests -p test_resource_controller.py -v
       - name: Run frozen controller diagnostic
         run: python -m adaptive_systems.controller_benchmark --output benchmark-output/controller
+      - name: Run matched FIFO diagnostic
+        run: python -m adaptive_systems.controller_load_benchmark --diagnostic benchmark-output/controller --output benchmark-output/controller-load
       - name: Upload experimental evidence
         if: always()
         uses: actions/upload-artifact@v4
