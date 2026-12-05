@@ -1,0 +1,103 @@
+name: Independent runner replay validation
+on:
+  workflow_dispatch:
+    inputs:
+      repeats:
+        description: Independent replay processes (2–12)
+        required: true
+        default: '6'
+        type: string
+permissions:
+  contents: read
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [1, 2, 3]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned environment
+        run: |
+          python -m pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e .
+      - name: Restore original evidence from private release
+        env:
+          EVIDENCE_READ_TOKEN: ${{ secrets.EVIDENCE_READ_TOKEN }}
+        run: |
+          set -eu
+          test -n "$EVIDENCE_READ_TOKEN" || { echo "Configure EVIDENCE_READ_TOKEN secret in Adaptive-Systems"; exit 1; }
+          python - <<'PY'
+          import json, os, urllib.request
+          from pathlib import Path
+          repo = "srivastavaprisha29-ops/adaptiveSystem-exp"
+          tag = "evidence-v1"
+          filename = "Adaptive_Systems_Compact_Load_Validation.zip"
+          token = os.environ["EVIDENCE_READ_TOKEN"]
+          base = f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
+          headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "adaptive-systems-benchmark"}
+          with urllib.request.urlopen(urllib.request.Request(base, headers=headers), timeout=60) as response:
+              release = json.load(response)
+          assets = [asset for asset in release["assets"] if asset["name"] == filename]
+          if len(assets) != 1:
+              raise RuntimeError("Expected exactly one pinned evidence archive release asset")
+          asset_url = assets[0]["url"]
+          asset_headers = dict(headers, Accept="application/octet-stream")
+          with urllib.request.urlopen(urllib.request.Request(asset_url, headers=asset_headers), timeout=300) as response:
+              destination = Path(os.environ["RUNNER_TEMP"]) / "evidence.zip"
+              with destination.open("xb") as output:
+                  while chunk := response.read(1024 * 1024):
+                      output.write(chunk)
+          PY
+          echo "00a26ec0a044fff5d5ea2c37f1b3f5e91292893a0f5c70e3962223a6c50d0687  $RUNNER_TEMP/evidence.zip" | sha256sum -c -
+          python - <<'PY'
+          import os, zipfile, shutil
+          from pathlib import Path
+          root = Path.cwd()
+          with zipfile.ZipFile(Path(os.environ["RUNNER_TEMP"]) / "evidence.zip") as z:
+              for entry in z.infolist():
+                  if entry.is_dir():
+                      continue
+                  p = Path(entry.filename)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise ValueError("Unsafe archive path")
+                  if p.parts[:2] == ("Adaptive-Systems", "runs"):
+                      target = root.joinpath(*p.parts[1:])
+                  elif p.parts[:3] == ("repro-package", "frozen", "prepared"):
+                      target = root.parent / p
+                  else:
+                      continue
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with z.open(entry) as src, target.open("xb") as dst:
+                      shutil.copyfileobj(src, dst)
+          PY
+      - name: Restore CIFAR-10
+        run: python -c "from torchvision.datasets import CIFAR10; CIFAR10('data', train=False, download=True)"
+      - name: Verify frozen inputs and historical traces
+        run: |
+          mkdir -p benchmark-output
+          python scripts/preflight_reserved_validation.py > benchmark-output/preflight.json
+          python scripts/verify_paired_latency_evidence.py --run runs/compact-load-sweep --run runs/compact-low-load --output benchmark-output/historical-latency.json
+      - name: Record runner provenance
+        run: |
+          python scripts/capture_benchmark_environment.py --output benchmark-output/runner-environment.json
+          printf '%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$RUNNER_NAME" > benchmark-output/runner-identity.txt
+      - name: Execute independent anomaly replays
+        env:
+          REPEATS: ${{ inputs.repeats }}
+        run: |
+          python -c 'import os; n=int(os.environ["REPEATS"]); assert 2 <= n <= 12'
+          python scripts/repeat_encoder_anomaly.py --repeats "$REPEATS" --output benchmark-output/replays
+      - name: Upload experimental evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: independent-replay-${{ github.run_id }}-${{ matrix.replica }}
+          path: benchmark-output/
+          if-no-files-found: warn
+          retention-days: 30
