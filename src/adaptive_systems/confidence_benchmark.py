@@ -60,7 +60,7 @@ def main():
                         if v.prediction!=r["predictions"][mode]: raise ValueError("Parity failure")
                         result.update(prediction=v.prediction,payload_bytes=v.payload_bytes+v.scale_bytes)
                 elapsed=(time.perf_counter_ns()-start)/1e6
-                rows.append(dict(budget=budget,mode=mode,image_id=r["image_id"],label=label,elapsed_ms=elapsed,deadline_met=result["prediction"] is not None and elapsed<=100,**result))
+                rows.append({**result,"cascade_elapsed_ms":result.get("elapsed_ms"),"budget":budget,"mode":mode,"image_id":r["image_id"],"label":label,"elapsed_ms":elapsed,"deadline_met":result["prediction"] is not None and elapsed<=100})
     a.output.mkdir(parents=True,exist_ok=False)
     (a.output/"rows.json").write_text(json.dumps(rows,allow_nan=False))
     (a.output/"summary.json").write_text(json.dumps({"thresholds":thresholds,"calibration_ids":ids,"profiles_ms":profiles,"actions":actions,"sessions":[dict(budget=b,mode=m,requests=len(s),completed=sum(r["prediction"] is not None for r in s),correct=sum(r["prediction"]==r["label"] for r in s),deadline_met=sum(r["deadline_met"] for r in s),payload_bytes=sum(r["payload_bytes"] for r in s)) for b in (516,2048,4096) for m in (*ACTIONS,"cascade") for s in [[r for r in rows if r["budget"]==b and r["mode"]==m]]],"promotion_authorized":False,"limitations":["Training calibration may overlap model fitting; empirical thresholds not calibrated probabilities.","Historical evaluation only; no independent cascade quality gate.","Payload accounting is not process memory."]},indent=2,allow_nan=False))
