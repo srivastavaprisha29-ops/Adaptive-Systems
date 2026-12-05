@@ -11,6 +11,7 @@ class FeatureResult:
     payload_bytes: int
     scale_bytes: int
     classifier_bytes: int
+    margin: float
 
 def classify(features, states, grid, action):
     if action not in ACTIONS:
@@ -39,5 +40,9 @@ def classify(features, states, grid, action):
     import torch
     if decoded.dtype!=torch.float32:
         raise ValueError("Expected FP32 classifier input")
-    prediction=int((decoded@state["weight"]+state["bias"]).argmax(1).item())
-    return FeatureResult(prediction,width,dtype,payload,metadata,decoded.numel()*decoded.element_size())
+    logits=decoded@state["weight"]+state["bias"]
+    if not torch.isfinite(logits).all(): raise ValueError("Nonfinite logits")
+    values=logits.topk(2,dim=1).values
+    margin=float((values[0,0]-values[0,1]).item())
+    prediction=int(logits.argmax(1).item())
+    return FeatureResult(prediction,width,dtype,payload,metadata,decoded.numel()*decoded.element_size(),margin)
