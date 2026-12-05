@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-def load_handlers(root=Path("runs"), prepared=Path("../repro-package/frozen/prepared")):
+def load_handlers(root=Path("runs"), prepared=Path("../repro-package/frozen/prepared"), *, include_representations=False):
     import torch
     from torchvision import models
     from . import experiment, early_exit
@@ -43,4 +43,11 @@ def load_handlers(root=Path("runs"), prepared=Path("../repro-package/frozen/prep
         else:
             w,b=heads[512]["weight"],heads[512]["bias"]
         return int((z@w+b).argmax(1).item())
-    return {name:(lambda image,n=name:predict(image,n)) for name in ("resnet18","grid_fixed","compact")}
+    from .feature_actions import classify, ACTIONS
+    @torch.inference_mode()
+    def representation(image,which):
+        return classify(full(transform(image).unsqueeze(0)),heads,grid,which)
+    handlers={name:(lambda image,n=name:predict(image,n)) for name in ("resnet18","grid_fixed","compact")}
+    if include_representations:
+        handlers.update({name:(lambda image,n=name:representation(image,n).prediction) for name in ACTIONS})
+    return handlers
