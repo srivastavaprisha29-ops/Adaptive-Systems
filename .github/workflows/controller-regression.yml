@@ -16,3 +16,5 @@ jobs:
         with:
           python-version: '3.11'
       - run: PYTHONPATH=src python -m unittest discover -s tests -p test_resource_controller.py -v
+
+      - run: PYTHONPATH=src python -m unittest discover -s tests -p test_confidence_policy.py -v
