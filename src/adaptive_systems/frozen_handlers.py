@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-def load_handlers(root=Path("runs"), prepared=Path("../repro-package/frozen/prepared"), *, include_representations=False):
+def load_handlers(root=Path("runs"), prepared=Path("../repro-package/frozen/prepared"), *, include_representations=False, shared_features=False):
     import torch
     from torchvision import models
     from . import experiment, early_exit
@@ -50,4 +50,12 @@ def load_handlers(root=Path("runs"), prepared=Path("../repro-package/frozen/prep
     handlers={name:(lambda image,n=name:predict(image,n)) for name in ("resnet18","grid_fixed","compact")}
     if include_representations:
         handlers.update({name:(lambda image,n=name:representation(image,n).prediction) for name in ACTIONS})
+    if shared_features:
+        @torch.inference_mode()
+        def encode(image):
+            return full(transform(image).unsqueeze(0))
+        @torch.inference_mode()
+        def classify_shared(features, action):
+            return classify(features,heads,grid,action)
+        return handlers,encode,classify_shared
     return handlers
