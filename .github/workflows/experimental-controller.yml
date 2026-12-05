@@ -81,6 +81,8 @@ jobs:
         run: python -m adaptive_systems.controller_benchmark --output benchmark-output/controller
       - name: Run matched FIFO diagnostic
         run: python -m adaptive_systems.controller_load_benchmark --diagnostic benchmark-output/controller --output benchmark-output/controller-load
+      - name: Verify representation parity and quality
+        run: python -m adaptive_systems.representation_validation --output benchmark-output/representation
       - name: Upload experimental evidence
         if: always()
         uses: actions/upload-artifact@v4
