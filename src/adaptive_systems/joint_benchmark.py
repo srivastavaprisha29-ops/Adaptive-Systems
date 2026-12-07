@@ -13,6 +13,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--depth",type=Path,required=True)
     p.add_argument("--output",type=Path,required=True)
+    p.add_argument("--live-output",type=Path)
     a=p.parse_args()
     torch.set_num_threads(1)
     torch.use_deterministic_algorithms(True)
@@ -31,6 +32,7 @@ def main():
     full,_,transform=early_exit.load_models(prepared)
     data=CIFAR10("data",train=True)
     modes=list(itertools.product(("full","conditional"),(512,reduced),("fp32","int8_storage")))
+    @torch.inference_mode()
     def infer(image,mode):
         depth,width,precision=mode
         x=transform(image).unsqueeze(0)
@@ -71,4 +73,7 @@ def main():
     a.output.mkdir(parents=True,exist_ok=False)
     (a.output/"rows.json").write_text(json.dumps(rows,allow_nan=False))
     (a.output/"summary.json").write_text(json.dumps({"metrics":summary,"baseline":baseline,"head_sha256":experiment.digest(a.depth/"head.pt"),"promotion_authorized":False,"limitations":["Previously exposed development panel","Width and precision apply only to full-depth fallback","Payload counts attempted pooled representations, not peak memory","Single-session timing; no energy or FIFO comparison"]},indent=2,allow_nan=False))
+    if a.live_output is not None:
+        from .joint_live import benchmark
+        benchmark(a.live_output, data, ids, modes, infer, summary, rows, baseline)
 if __name__=="__main__":main()
