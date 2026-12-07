@@ -15,7 +15,7 @@ def main():
     handlers=load_handlers(include_representations=True)
     train=CIFAR10("data",train=True)
     test=CIFAR10("data",train=False)
-    prior=json.loads(Path("runs/compact-encoder/lock.json").read_text())
+    prior=json.loads(Path("runs/live-pca/calibration.json").read_text())
     profile={}
     for name in ACTIONS:
         times=[]
