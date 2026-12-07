@@ -130,6 +130,8 @@ jobs:
         run: python -m adaptive_systems.representation_switch_benchmark --validation benchmark-output/representation --output benchmark-output/representation-switch
       - name: Run confidence cascade diagnostic
         run: python -m adaptive_systems.confidence_benchmark --validation benchmark-output/representation --output benchmark-output/confidence
+      - name: Evaluate improved INT8 storage
+        run: python -m adaptive_systems.quantization_pilot --output benchmark-output/quantization-pilot
       - name: Upload experimental evidence
         if: always()
         uses: actions/upload-artifact@v4
