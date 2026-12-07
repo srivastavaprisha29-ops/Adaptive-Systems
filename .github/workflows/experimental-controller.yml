@@ -135,7 +135,7 @@ jobs:
       - name: Evaluate conditional encoder depth
         run: python -m adaptive_systems.depth_pilot --output benchmark-output/depth-pilot
       - name: Evaluate combined neural pathways
-        run: python -m adaptive_systems.joint_benchmark --depth benchmark-output/depth-pilot --output benchmark-output/joint-pilot
+        run: python -m adaptive_systems.joint_benchmark --depth benchmark-output/depth-pilot --output benchmark-output/joint-pilot --live-output benchmark-output/joint-live
       - name: Upload experimental evidence
         if: always()
         uses: actions/upload-artifact@v4
