@@ -68,6 +68,26 @@ jobs:
                   with z.open(entry) as src, target.open("xb") as dst:
                       shutil.copyfileobj(src, dst)
           PY
+      - name: Restore historical representation predictions
+        env:
+          EVIDENCE_READ_TOKEN: ${{ secrets.EVIDENCE_READ_TOKEN }}
+        run: |
+          python - <<'PY'
+          import hashlib,json,os,urllib.request
+          from pathlib import Path
+          headers={"Authorization":"Bearer "+os.environ["EVIDENCE_READ_TOKEN"],"Accept":"application/vnd.github+json","User-Agent":"adaptive-systems"}
+          base="https://api.github.com/repos/srivastavaprisha29-ops/adaptiveSystem-exp/releases/tags/evidence-v1"
+          with urllib.request.urlopen(urllib.request.Request(base,headers=headers),timeout=60) as r:
+              assets=json.load(r)["assets"]
+          matches=[a for a in assets if a["name"]=="held-out-predictions.json"]
+          if len(matches)!=1: raise RuntimeError("Upload original held-out-predictions.json to private evidence-v1 release")
+          with urllib.request.urlopen(urllib.request.Request(matches[0]["url"],headers=dict(headers,Accept="application/octet-stream")),timeout=60) as r:
+              data=r.read()
+          if hashlib.sha256(data).hexdigest()!="91829ecf606a018c6f07465c7de9992968f974fbc1c859f3b36dfc0e6f9fdfac": raise ValueError("Prediction evidence digest mismatch")
+          root=Path("runs/width-precision")
+          if hashlib.sha256((root/"lock.json").read_bytes()).hexdigest()!="af7f5fd55b6fdb1ec2aa025fec10ff7f877b91f89e7d7e5c5118e7c07ac82e50": raise ValueError("Historical grid lock mismatch")
+          with (root/"held-out-predictions.json").open("xb") as f: f.write(data)
+          PY
       - name: Restore CIFAR-10
         run: python -c "from torchvision.datasets import CIFAR10; CIFAR10('data', train=False, download=True)"
       - name: Verify frozen inputs and historical traces
