@@ -24,7 +24,7 @@ def main():
     _,encode,classify=load_handlers(shared_features=True)
     train=CIFAR10("data",train=True)
     test=CIFAR10("data",train=False)
-    lock=json.loads(Path("runs/compact-encoder/lock.json").read_text())
+    lock=json.loads(Path("runs/live-pca/calibration.json").read_text())
     ids=lock["calibration_indices"][:256]
     if len(set(ids))<20: raise ValueError("Insufficient calibration samples")
     samples={n:[] for n in ACTIONS}
