@@ -88,6 +88,29 @@ jobs:
           if hashlib.sha256((root/"lock.json").read_bytes()).hexdigest()!="af7f5fd55b6fdb1ec2aa025fec10ff7f877b91f89e7d7e5c5118e7c07ac82e50": raise ValueError("Historical grid lock mismatch")
           with (root/"held-out-predictions.json").open("xb") as f: f.write(data)
           PY
+      - name: Restore original calibration manifest
+        env:
+          EVIDENCE_READ_TOKEN: ${{ secrets.EVIDENCE_READ_TOKEN }}
+        run: |
+          python - <<'PY'
+          import hashlib,json,os,urllib.request
+          from pathlib import Path
+          headers={"Authorization":"Bearer "+os.environ["EVIDENCE_READ_TOKEN"],"Accept":"application/vnd.github+json","User-Agent":"adaptive-systems"}
+          url="https://api.github.com/repos/srivastavaprisha29-ops/adaptiveSystem-exp/releases/tags/evidence-v1"
+          with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=60) as r:
+              assets=json.load(r)["assets"]
+          matches=[a for a in assets if a["name"]=="calibration.json"]
+          if len(matches)!=1: raise RuntimeError("Upload original calibration.json to private evidence-v1 release")
+          with urllib.request.urlopen(urllib.request.Request(matches[0]["url"],headers=dict(headers,Accept="application/octet-stream")),timeout=60) as r:
+              data=r.read()
+          root=Path("runs/live-pca")
+          expected=json.loads((root/"lock.json").read_text())["calibration_sha256"]
+          if hashlib.sha256(data).hexdigest()!=expected or expected!="e53ae39ebdd1c45be045345077061f17e1bbade9cb51eee637b2910dc1d01db0": raise ValueError("Calibration digest mismatch")
+          manifest=json.loads(data)
+          ids=manifest["calibration_indices"]
+          if len(ids)!=1000 or len(set(ids))!=len(ids) or set(ids)&set(manifest["training_indices"]): raise ValueError("Invalid calibration split")
+          with (root/"calibration.json").open("xb") as f: f.write(data)
+          PY
       - name: Restore CIFAR-10
         run: python -c "from torchvision.datasets import CIFAR10; CIFAR10('data', train=False, download=True)"
       - name: Verify frozen inputs and historical traces
