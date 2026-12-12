@@ -19,3 +19,5 @@ jobs:
 
       - run: PYTHONPATH=src python -m unittest discover -s tests -p test_confidence_policy.py -v
       - run: PYTHONPATH=src python -m unittest discover -s tests -p test_joint_policy.py -v
+
+      - run: PYTHONPATH=src python -m unittest discover -s tests -p test_quality_scheduler.py -v
