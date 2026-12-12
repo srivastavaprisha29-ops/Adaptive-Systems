@@ -21,7 +21,7 @@ def benchmark(output,data,ids,modes,infer,metrics,pilot_rows,baseline):
     for name,mode in zip(names,modes):
         handlers[name]=make_handler(mode)
         depth,width,precision=mode
-        payload=width*4 if precision=="fp32" else width+4*math.ceil(width/32)
+        payload=width*4 if precision=="fp32" else width+4*math.ceil(width/128)
         if depth=="conditional":payload+=1024
         # Historical development results cannot authorize alternative pathways.
         pathways.append(Pathway(name,depth,width,precision,payload,metrics[name]["p95_ms"],rss,metrics[name]["lower_pp"],name==baseline))
