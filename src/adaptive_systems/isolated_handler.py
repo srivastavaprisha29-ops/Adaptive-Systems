@@ -23,7 +23,7 @@ def load(mode):
         encoder.classifier=torch.nn.Identity()
         encoder.load_state_dict(saved["encoder"])
         # Transform is defined by the frozen ResNet18 weights recipe.
-        transform=models.ResNet18_Weights.DEFAULT.transforms()
+        transform=models.ResNet18_Weights.IMAGENET1K_V1.transforms()
         w,b=saved["weight"],saved["bias"]
         del saved
         encoder.eval()
