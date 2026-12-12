@@ -2,14 +2,16 @@
 from queue import Queue
 from threading import Thread
 from time import monotonic_ns, sleep
-from .controller_runtime import execute, execute_joint
+from .controller_runtime import execute, execute_joint, execute_decision
 from .resource_telemetry import capture, observation
 
-def run_fifo(images, labels, gap_ms, deadline_ms, candidates, handlers, *, fixed=None, joint_pathways=None, payload_budget=None):
+def run_fifo(images, labels, gap_ms, deadline_ms, candidates, handlers, *, fixed=None, joint_pathways=None, payload_budget=None, quality_profiles=None):
     if len(images)!=len(labels) or not images or gap_ms<=0 or deadline_ms<=0:
         raise ValueError("Invalid workload")
     if joint_pathways is not None and (fixed is not None or type(payload_budget) is not int or payload_budget<0):
         raise ValueError('Invalid joint workload configuration')
+    if quality_profiles is not None and joint_pathways is None:
+        raise ValueError('Quality comparator requires joint pathways')
     q=Queue()
     origin=monotonic_ns()
     def produce():
@@ -29,7 +31,11 @@ def run_fifo(images, labels, gap_ms, deadline_ms, candidates, handlers, *, fixed
         remaining=max(0,deadline_ms-(start-scheduled)/1e6)
         # FIFO backlog behind this request does not delay its own service.
         depth=max(0,q.qsize()-int(not producer.is_alive()))
-        if joint_pathways is not None:
+        if quality_profiles is not None:
+            from .quality_scheduler import choose_quality
+            obs=observation(capture(),0,remaining)
+            pred,trace=execute_decision(obs,choose_quality(obs,joint_pathways,quality_profiles,payload_budget),handlers,image)
+        elif joint_pathways is not None:
             pred,trace=execute_joint(observation(capture(),0,remaining),joint_pathways,handlers,image,payload_budget)
         elif fixed is None:
             pred,trace=execute(observation(capture(),0,remaining),candidates,handlers,image,experimental=True)
