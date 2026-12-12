@@ -6,7 +6,7 @@ from .frozen_handlers import load_handlers
 from .representation_validation import lower_bound
 
 def roundtrip(z, group):
-    if z.ndim!=2 or z.shape[0]!=1 or z.shape[1]%group or group<=0:
+    if z.ndim!=2 or z.shape[0]!=1 or type(group) is not int or group<=0 or z.shape[1]%group:
         raise ValueError("Invalid group shape")
     if not torch.isfinite(z).all(): raise ValueError("Nonfinite features")
     blocks=z.reshape(-1,group)
