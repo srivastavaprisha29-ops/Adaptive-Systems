@@ -31,13 +31,15 @@ def benchmark(output,data,ids,modes,infer,metrics,pilot_rows,baseline):
     images=[data[i][0] for i in panel]
     labels=[data[i][1] for i in panel]
     results=[]
-    order=names+["adaptive"]
+    order=names+["adaptive","quality_first"]
+    quality={name:metrics[name]["accuracy_pct"] for name in names}
     random.Random(20261210).shuffle(order)
     for gap in (20.,60.,250.):
         for repeat in range(2):
             for mode in order[repeat:]+order[:repeat]:
                 details.clear()
-                kwargs={"joint_pathways":pathways,"payload_budget":4096} if mode=="adaptive" else {"fixed":mode}
+                kwargs={"joint_pathways":pathways,"payload_budget":4096} if mode in ("adaptive","quality_first") else {"fixed":mode}
+                if mode=="quality_first":kwargs["quality_profiles"]=quality
                 rows=run_fifo(images,labels,gap,100.,[],handlers,**kwargs)
                 completed=[r for r in rows if r["trace"]["executed"]]
                 if len(completed)!=len(details):raise ValueError("Execution accounting mismatch")
@@ -49,4 +51,4 @@ def benchmark(output,data,ids,modes,infer,metrics,pilot_rows,baseline):
                 stats["early_exits"]=sum(d["early_exit"] for d in details)
                 (output/f"gap-{int(gap)}-{repeat}-{mode}.json").write_text(json.dumps(rows,allow_nan=False))
                 results.append(dict(gap_ms=gap,repeat=repeat,mode=mode,**stats))
-    (output/"summary.json").write_text(json.dumps({"sessions":results,"panel_ids":panel,"promotion_authorized":False,"eligible":[baseline],"limitations":["Development panel reused","Only baseline eligible; adaptive admission-control diagnostic","Shared RSS is not peak memory","Two repeats on one runner","No energy measurement"]},indent=2,allow_nan=False))
+    (output/"summary.json").write_text(json.dumps({"sessions":results,"panel_ids":panel,"promotion_authorized":False,"eligible":[baseline],"limitations":["Development panel reused","Only baseline eligible; both adaptive policies are admission-control diagnostics","Shared RSS is not peak memory","Two repeats on one runner","No energy measurement"]},indent=2,allow_nan=False))
