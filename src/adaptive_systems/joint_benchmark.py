@@ -50,7 +50,7 @@ def main():
         state=states[width]
         f=projected(f,state)
         if precision=="int8_storage":
-            f,size=roundtrip(f,32)
+            f,size=roundtrip(f,128)
         else: size=f.numel()*f.element_size()
         return int((f@state["weight"]+state["bias"]).argmax()),payload+size,False,width,precision
     def name(m):return "_".join(map(str,m))
