@@ -118,6 +118,8 @@ jobs:
           mkdir -p benchmark-output
           python scripts/preflight_reserved_validation.py > benchmark-output/preflight.json
           python scripts/verify_paired_latency_evidence.py --run runs/compact-load-sweep --run runs/compact-low-load --output benchmark-output/historical-latency.json
+      - name: Verify isolated inference parity and measure peak RSS
+        run: python -m adaptive_systems.isolation_diagnostic --output benchmark-output/isolation
       - name: Run controller regression
         run: PYTHONPATH=src python -m unittest discover -s tests -p test_resource_controller.py -v
       - name: Run frozen controller diagnostic
