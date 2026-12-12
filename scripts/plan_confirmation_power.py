@@ -18,8 +18,9 @@ def power(n, win, loss, comparisons=3, margin=.01):
         mid=(lo+hi)//2
         lower=np.where(mid==0,0,beta.ppf(alpha,mid,n-mid+1))
         ok=(mid<=n)&(lower>=upper-margin)
-        hi=np.where(ok,mid,hi)
-        lo=np.where(ok,lo,mid+1)
+        active=lo<hi
+        hi=np.where(active & ok,mid,hi)
+        lo=np.where(active & ~ok,mid+1,lo)
     conditional=win/(1-loss) if loss<1 else 0
     return float(np.sum(binom.pmf(losses,n,loss)*binom.sf(lo-1,n-losses,conditional)))
 
