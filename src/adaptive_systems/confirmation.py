@@ -40,6 +40,7 @@ def main():
     images=np.load(a.panel/"images.npy",allow_pickle=False)
     if labels.ndim!=1 or labels.dtype.kind not in "iu" or len(labels)!=len(images) or len(labels)!=m["sample_size"] or not len(labels) or not np.all((labels>=0)&(labels<10)):
         raise ValueError("Invalid labels or sample size")
+    labels=labels.tolist()
     if a.output is None:raise ValueError("Output required")
     a.output.mkdir(parents=True,exist_ok=False)
     results={}
