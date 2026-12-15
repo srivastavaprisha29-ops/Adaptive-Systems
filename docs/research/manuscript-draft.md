@@ -25,3 +25,6 @@ Candidate CIFAR-10.1 external panel requires provenance, licensing, overlap audi
 
 ## Discussion and limitations
 Feature payload, process memory and latency are distinct endpoints. A compact encoder may offer larger system-level gains than post-encoder compression. Whether dynamic selection improves over the strongest fixed eligible configuration remains unresolved. Related work and novelty assessment, replicated experiments and final references remain to be completed.
+
+## Successful isolation replication
+Run [49167167153](https://github.com/srivastavaprisha29-ops/Adaptive-Systems/actions/runs/49167167153), artifact 16699018567, SHA256 0db58a1cd64292c40e7fb79a6855853fabc94dd7a34ddf03be9c2a9d5e526d5d. All five modes passed prediction parity on the same 48 development images. Peak RSS KiB / p95 ms / correct: ResNet18 425444 / 56.592701 / 37; grid 425264 / 61.499283 / 41; compact 364252 / 8.011448 / 38; group128_512 425224 / 56.653469 / 37; group128_256 425496 / 56.646115 / 41. Compact observed RSS reduction 14.38%, latency reduction 85.84%. All alternative accuracy lower bounds below -1pp. Same images, not independent quality replication. This supersedes the pending parity status above. No promotion.
